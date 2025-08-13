@@ -1,5 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react'
-import { highlightsSlides } from '../constants'
+import gsap from 'gsap';
+import { useGSAP } from '@gsap/react';
+import { ScrollTrigger } from 'gsap/all';
+gsap.registerPlugin(ScrollTrigger);
+import { useEffect, useRef, useState } from 'react';
+
+import { highlightsSlides } from '../constants';
 import { pauseImg, playImg, replayImg } from '../utils';
 
 export const VideoCarousel = () => {
@@ -13,25 +18,30 @@ export const VideoCarousel = () => {
         videoId: 0,
         isLastVideo: false,
         isPlaying: false,
-    })
+    });
     
     const [loadedData, setLoadedData] = useState([]);
-
     const { isEnd, isLastVideo, startPlay, videoId, isPlaying } = video;
 
-    useEffect(() => {
-        if(loadedData.length > 3) {
-            // Do something with loadedData
-            if(!isPlaying) {
-                videoRef.current[videoId].pause();
-            } else {
-                startPlay && videoRef.current[videoId].play();
-            }
-        }
-    }, [startPlay, videoId, isPlaying, loadedData])
+    useGSAP(() => {
+        // GSAP animation to play the video when it comes into view
+        gsap.to('#video', {
+            scrollTrigger: {
+                trigger: '#video',
+                toggleActions: 'restart none none none',
+            },
+            onComplete: () => {
+                setVideo((pre) => ({
+                    ...pre,
+                    startPlay: true,
+                    isPlaying: true,
+                }));
+            },
+        });
+    }, [isEnd, videoId]);
 
     useEffect(() => {
-        const currentProgress = 0;
+        let currentProgress = 0;
         let span = videoSpanRef.current;
 
         if(span[videoId]) {
@@ -47,15 +57,52 @@ export const VideoCarousel = () => {
         }
     }, [videoId, startPlay])
 
-    const handleProcess = (type, i) => {
-        switch (key) {
-            case value:
+    useEffect(() => {
+        if(loadedData.length > 3) {
+            if(!isPlaying) {
+                videoRef.current[videoId].pause();
+            } else {
+                startPlay && videoRef.current[videoId].play();
+            }
+        }
+    }, [startPlay, videoId, isPlaying, loadedData])
 
+
+    const handleProcess = (type, i) => {
+        switch (type) {
+            case 'video-end':
+                setVideo((pre) => ({
+                    ...pre,
+                    isEnd: true,
+                    videoId: i + 1,
+                }))
+                break;
+            case 'video-last':
+                setVideo((pre) => ({
+                    ...pre,
+                    isLastVideo: true,
+                }))
+                break;
+            case 'video-reset':
+                setVideo((pre) => ({
+                    ...pre,
+                    isEnd: false,
+                    isLastVideo: false,
+                    videoId: 0,
+                }))
+                break;
+            case 'play':
+                setVideo((pre) => ({
+                    ...pre,
+                    isPlaying: !pre.isPlaying
+                }))
                 break;
             default:
-                break;
+                return video;
         }
-    }
+    };
+
+    const handleLoadedMetaData = (i, e) => setLoadedData((pre) => [...pre, e]);
 
     return (
     <>
@@ -70,18 +117,20 @@ export const VideoCarousel = () => {
                                 preload='auto'
                                 muted
                                 ref={(el) => (videoRef.current[i] = el)}
-                                onPlay={() => {
-                                    setVideo((prevVideo) => ({
-                                        ...prevVideo, isPlaying: true
+                                onPlay={() =>
+                                    setVideo((pre) => ({
+                                        ...pre, isPlaying: true
                                     }))
-                                }}
+                                }
+                                onLoadedMetaData={(e) => handleLoadedMetaData(i, e)}
                             >
                                 <source src={list.video} type="video/mp4" />
                             </video>
                         </div>
+
                         <div className="absolute top-12 left-[5%] z-10">
-                            {list.textLists.map((text) => (
-                                <p key={text} className="md:text-2xl text-xl font-medium">
+                            {list.textLists.map((text, i) => (
+                                <p key={i} className="md:text-2xl text-xl font-medium">
                                     {text}
                                 </p>
                             ))}
@@ -96,10 +145,13 @@ export const VideoCarousel = () => {
                 {videoRef.current.map((_, i) => (
                     <span
                     key={i}
-                    ref={(el) => (videoDivRef.current[i] = el)}
                     className="mx-2 w-3 h-3 bg-gray-200 rounded-full relative cursor-pointer"
+                    ref={(el) => (videoDivRef.current[i] = el)}
                     >
-                        <span className="absolute h-full w-full rounded-full" ref={(el) => (videoSpanRef.current[i] = el)}/>
+                        <span 
+                        className="absolute h-full w-full rounded-full"
+                        ref={(el) => (videoSpanRef.current[i] = el)}
+                        />
                     </span>
                 ))}
             </div>
@@ -108,17 +160,18 @@ export const VideoCarousel = () => {
                 <img
                     src={isLastVideo ? replayImg : !isPlaying ? playImg : pauseImg}
                     alt={isLastVideo ? "replay" : !isPlaying ? "play" : "pause"}
-                    onClick={isLastVideo
-                        ? () => handleProcess ('video-reset')
-                        : !isPlaying
-                        ? () => handleProcess('play')
-                        : () => handleProcess('pause')
+                    onClick={
+                        isLastVideo
+                            ? () => handleProcess ("video-reset")
+                            : !isPlaying
+                            ? () => handleProcess("play")
+                            : () => handleProcess("pause")
                     }
                 />
             </button>
         </div>
     </>
-  )
-}
+  );
+};
 
 export default VideoCarousel;
